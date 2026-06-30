@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>振替候補コピーツール</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f6f8;
+      --panel: #ffffff;
+      --text: #17202a;
+      --muted: #5f6b7a;
+      --line: #d8dee6;
+      --accent: #0f766e;
+      --accent-strong: #0b5f59;
+      --accent-soft: #dff3f0;
+      --disabled: #edf0f3;
+      --danger: #b42318;
+      --shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+
+    button,
+    input,
+    textarea,
+    select {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    .app {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 36px;
+    }
+
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(24px, 3vw, 34px);
+      line-height: 1.2;
+    }
+
+    .sub {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .today {
+      min-width: max-content;
+      padding: 9px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(320px, 0.95fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.4;
+    }
+
+    .month-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .calendar-tools {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .mode-switch {
+      display: none;
+      grid-template-columns: repeat(2, minmax(82px, 1fr));
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #f8fafb;
+    }
+
+    .mode-switch.is-visible {
+      display: grid;
+    }
+
+    .mode-button {
+      min-height: 30px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+      padding: 5px 9px;
+    }
+
+    .mode-button.is-active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .icon-button {
+      width: 36px;
+      height: 36px;
+      display: inline-grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .icon-button:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .month-label {
+      min-width: 124px;
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .calendar {
+      padding: 14px 16px 16px;
+    }
+
+    .weekdays,
+    .days {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .weekdays {
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .day {
+      min-height: 72px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+      text-align: left;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .day:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: #fbfffe;
+    }
+
+    .day:disabled {
+      cursor: not-allowed;
+      background: var(--disabled);
+      color: #9aa3ad;
+    }
+
+    .day.is-selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .day.is-original {
+      border-color: var(--danger);
+      box-shadow: inset 0 0 0 2px rgba(180, 35, 24, 0.18);
+    }
+
+    .date-num {
+      font-weight: 800;
+      font-size: 15px;
+    }
+
+    .slot-mini {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.25;
+    }
+
+    .editor {
+      padding: 16px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .field {
+      display: grid;
+      gap: 7px;
+    }
+
+    label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    input,
+    textarea,
+    select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+      padding: 10px 11px;
+      outline: none;
+    }
+
+    input:focus,
+    textarea:focus,
+    select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+    }
+
+    textarea {
+      min-height: 164px;
+      resize: vertical;
+      line-height: 1.65;
+    }
+
+    .lesson-picker {
+      display: grid;
+      gap: 8px;
+    }
+
+    .lesson-summary {
+      padding: 10px 11px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fbfcfd;
+      color: var(--muted);
+      line-height: 1.5;
+      min-height: 42px;
+    }
+
+    .lesson-summary.has-value {
+      color: var(--text);
+      font-weight: 800;
+    }
+
+    .selected-date {
+      display: grid;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fbfcfd;
+    }
+
+    .selected-date-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-weight: 800;
+    }
+
+    .slot-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .slot {
+      min-height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .slot.is-on {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .remove {
+      border: 0;
+      background: transparent;
+      color: var(--danger);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 0;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .primary,
+    .secondary {
+      min-height: 42px;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-weight: 800;
+    }
+
+    .primary {
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .primary:hover {
+      background: var(--accent-strong);
+    }
+
+    .secondary {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--text);
+    }
+
+    .status {
+      min-height: 20px;
+      color: var(--accent-strong);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .empty {
+      padding: 14px;
+      border: 1px dashed var(--line);
+      border-radius: 8px;
+      color: var(--muted);
+      line-height: 1.7;
+      background: #fbfcfd;
+    }
+
+    @media (max-width: 860px) {
+      header {
+        display: block;
+      }
+
+      .today {
+        display: inline-block;
+        margin-top: 12px;
+      }
+
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 540px) {
+      .app {
+        width: min(100% - 20px, 1180px);
+        padding-top: 16px;
+      }
+
+      .panel-head {
+        display: grid;
+      }
+
+      .calendar-tools {
+        justify-content: stretch;
+      }
+
+      .mode-switch {
+        width: 100%;
+      }
+
+      .month-controls {
+        justify-content: space-between;
+      }
+
+      .day {
+        min-height: 58px;
+        padding: 6px;
+      }
+
+      .slot-mini {
+        display: none;
+      }
+
+      .slot-list {
+        grid-template-columns: 1fr;
+      }
+
+      .lesson-picker {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>振替候補コピーツール</h1>
+        <p class="sub">カレンダーで日付を選び、候補にするコマを押すと、Slackに貼れる文面を作成します。</p>
+      </div>
+      <div class="today" id="todayLabel"></div>
+    </header>
+
+    <main>
+      <section class="panel" aria-label="カレンダー">
+        <div class="panel-head">
+          <h2 id="calendarTitle">候補日を選択</h2>
+          <div class="calendar-tools">
+            <div class="mode-switch" id="calendarMode" aria-label="カレンダーの選択対象">
+              <button class="mode-button is-active" type="button" data-mode="candidate">候補日</button>
+              <button class="mode-button" type="button" data-mode="original">元授業</button>
+            </div>
+            <div class="month-controls">
+              <button class="icon-button" id="prevMonth" type="button" aria-label="前の月">‹</button>
+              <div class="month-label" id="monthLabel"></div>
+              <button class="icon-button" id="nextMonth" type="button" aria-label="次の月">›</button>
+            </div>
+          </div>
+        </div>
+        <div class="calendar">
+          <div class="weekdays" aria-hidden="true">
+            <div>日</div>
+            <div>月</div>
+            <div>火</div>
+            <div>水</div>
+            <div>木</div>
+            <div>金</div>
+            <div>土</div>
+          </div>
+          <div class="days" id="days"></div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="文面作成">
+        <div class="panel-head">
+          <h2>コピー用文面</h2>
+        </div>
+        <div class="editor">
+          <div class="field">
+            <label for="studentName">生徒名</label>
+            <input id="studentName" type="text" placeholder="例：赤堀さん">
+          </div>
+
+          <div class="field">
+            <label for="messageType">文面</label>
+            <select id="messageType">
+              <option value="candidate">候補日を伝える</option>
+              <option value="confirmed">振替確定を伝える</option>
+            </select>
+          </div>
+
+          <div class="field" id="originalLessonField">
+            <label>元の授業コマ</label>
+            <div class="lesson-picker">
+              <div class="lesson-summary" id="originalLessonSummary">カレンダーを「元授業」に切り替えて日付を選択</div>
+              <div class="slot-list" id="originalLessonSlots"></div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>選択中の候補</label>
+            <div id="selectedDates"></div>
+          </div>
+
+          <div class="field">
+            <label for="output">出力</label>
+            <textarea id="output" readonly></textarea>
+          </div>
+
+          <div class="actions">
+            <button class="primary" id="copyButton" type="button">コピー</button>
+            <button class="secondary" id="clearButton" type="button">選択をクリア</button>
+          </div>
+          <div class="status" id="status" role="status" aria-live="polite"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const slotsByDay = {
+      2: ["17:10〜18:40", "19:00〜20:30"],
+      3: ["17:10〜18:40", "19:00〜20:30"],
+      4: ["17:10〜18:40", "19:00〜20:30"],
+      5: ["17:10〜18:40", "19:00〜20:30"],
+      6: ["10:00〜11:30", "12:40〜14:10", "14:30〜16:00", "16:20〜17:50"]
+    };
+
+    const dayNames = ["日", "月", "火", "水", "木", "金", "土"];
+    const selected = new Map();
+    const originalLesson = {
+      date: null,
+      slot: ""
+    };
+    const today = new Date();
+    let visibleYear = today.getFullYear();
+    let visibleMonth = today.getMonth();
+    let calendarMode = "candidate";
+
+    const daysEl = document.getElementById("days");
+    const monthLabel = document.getElementById("monthLabel");
+    const calendarTitle = document.getElementById("calendarTitle");
+    const calendarModeEl = document.getElementById("calendarMode");
+    const selectedDatesEl = document.getElementById("selectedDates");
+    const outputEl = document.getElementById("output");
+    const statusEl = document.getElementById("status");
+    const studentNameEl = document.getElementById("studentName");
+    const messageTypeEl = document.getElementById("messageType");
+    const originalLessonSummaryEl = document.getElementById("originalLessonSummary");
+    const originalLessonSlotsEl = document.getElementById("originalLessonSlots");
+    const originalLessonField = document.getElementById("originalLessonField");
+
+    document.getElementById("todayLabel").textContent = `今日: ${formatDate(today)}`;
+    document.getElementById("prevMonth").addEventListener("click", () => moveMonth(-1));
+    document.getElementById("nextMonth").addEventListener("click", () => moveMonth(1));
+    document.getElementById("copyButton").addEventListener("click", copyOutput);
+    document.getElementById("clearButton").addEventListener("click", clearSelected);
+    studentNameEl.addEventListener("input", renderOutput);
+    messageTypeEl.addEventListener("change", () => {
+      originalLessonField.style.display = messageTypeEl.value === "confirmed" ? "grid" : "none";
+      if (messageTypeEl.value === "confirmed" && !originalLesson.date) {
+        calendarMode = "original";
+      }
+      if (messageTypeEl.value === "candidate") {
+        calendarMode = "candidate";
+      }
+      renderCalendarMode();
+      renderCalendar();
+      renderOutput();
+    });
+    calendarModeEl.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-mode]");
+      if (!button) return;
+      calendarMode = button.dataset.mode;
+      renderCalendarMode();
+      renderCalendar();
+    });
+
+    originalLessonField.style.display = "none";
+    renderCalendarMode();
+    renderOriginalLessonSlots();
+    renderCalendar();
+    renderSelected();
+    renderOutput();
+
+    function moveMonth(diff) {
+      visibleMonth += diff;
+      if (visibleMonth < 0) {
+        visibleMonth = 11;
+        visibleYear -= 1;
+      }
+      if (visibleMonth > 11) {
+        visibleMonth = 0;
+        visibleYear += 1;
+      }
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      monthLabel.textContent = `${visibleYear}年${visibleMonth + 1}月`;
+      daysEl.innerHTML = "";
+
+      const first = new Date(visibleYear, visibleMonth, 1);
+      const last = new Date(visibleYear, visibleMonth + 1, 0);
+      const blankCount = first.getDay();
+
+      for (let i = 0; i < blankCount; i += 1) {
+        const blank = document.createElement("div");
+        daysEl.appendChild(blank);
+      }
+
+      for (let date = 1; date <= last.getDate(); date += 1) {
+        const current = new Date(visibleYear, visibleMonth, date);
+        const day = current.getDay();
+        const key = toKey(current);
+        const slots = slotsByDay[day] || [];
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "day";
+        button.disabled = slots.length === 0;
+        button.classList.toggle("is-selected", selected.has(key));
+        button.classList.toggle("is-original", originalLesson.date && toKey(originalLesson.date) === key);
+        button.setAttribute("aria-label", `${formatDate(current)}を${calendarMode === "original" ? "元の授業" : "候補日"}として選択`);
+        button.innerHTML = `
+          <span class="date-num">${date}</span>
+          <span class="slot-mini">${slots.length ? slots.join("<br>") : "休校日"}</span>
+        `;
+        button.addEventListener("click", () => handleCalendarDateClick(current));
+        daysEl.appendChild(button);
+      }
+    }
+
+    function renderCalendarMode() {
+      const isConfirmed = messageTypeEl.value === "confirmed";
+      calendarModeEl.classList.toggle("is-visible", isConfirmed);
+      calendarTitle.textContent = calendarMode === "original" && isConfirmed ? "元の授業を選択" : "候補日を選択";
+
+      for (const button of calendarModeEl.querySelectorAll("[data-mode]")) {
+        button.classList.toggle("is-active", button.dataset.mode === calendarMode);
+      }
+    }
+
+    function handleCalendarDateClick(date) {
+      if (calendarMode === "original" && messageTypeEl.value === "confirmed") {
+        selectOriginalLessonDate(date);
+        return;
+      }
+
+      toggleDate(date);
+    }
+
+    function toggleDate(date) {
+      const key = toKey(date);
+      const day = date.getDay();
+      if (selected.has(key)) {
+        selected.delete(key);
+      } else {
+        selected.set(key, { date: new Date(date), slots: new Set(slotsByDay[day]) });
+      }
+      renderCalendar();
+      renderSelected();
+      renderOutput();
+    }
+
+    function selectOriginalLessonDate(date) {
+      const slots = slotsByDay[date.getDay()] || [];
+      if (!slots.length) return;
+
+      originalLesson.date = new Date(date);
+      if (!slots.includes(originalLesson.slot)) {
+        originalLesson.slot = slots[0];
+      }
+
+      renderCalendar();
+      renderOriginalLessonSlots();
+      renderOutput();
+    }
+
+    function renderSelected() {
+      const entries = getSortedEntries();
+      selectedDatesEl.innerHTML = "";
+
+      if (!entries.length) {
+        selectedDatesEl.innerHTML = '<div class="empty">日付を選ぶと、ここでコマをオン・オフできます。</div>';
+        return;
+      }
+
+      for (const [key, item] of entries) {
+        const block = document.createElement("div");
+        block.className = "selected-date";
+
+        const title = document.createElement("div");
+        title.className = "selected-date-title";
+        title.innerHTML = `<span>${formatDate(item.date)}</span>`;
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "remove";
+        remove.textContent = "削除";
+        remove.addEventListener("click", () => {
+          selected.delete(key);
+          renderCalendar();
+          renderSelected();
+          renderOutput();
+        });
+        title.appendChild(remove);
+
+        const slotList = document.createElement("div");
+        slotList.className = "slot-list";
+        for (const slot of slotsByDay[item.date.getDay()]) {
+          const slotButton = document.createElement("button");
+          slotButton.type = "button";
+          slotButton.className = "slot";
+          slotButton.classList.toggle("is-on", item.slots.has(slot));
+          slotButton.textContent = slot;
+          slotButton.addEventListener("click", () => {
+            if (item.slots.has(slot)) {
+              item.slots.delete(slot);
+            } else {
+              item.slots.add(slot);
+            }
+            if (item.slots.size === 0) {
+              selected.delete(key);
+            }
+            renderCalendar();
+            renderSelected();
+            renderOutput();
+          });
+          slotList.appendChild(slotButton);
+        }
+
+        block.appendChild(title);
+        block.appendChild(slotList);
+        selectedDatesEl.appendChild(block);
+      }
+    }
+
+    function renderOutput() {
+      const studentName = studentNameEl.value.trim() || "赤堀さん";
+      const entries = getSortedEntries();
+      const lines = [];
+
+      for (const [, item] of entries) {
+        const sortedSlots = [...item.slots].sort((a, b) => a.localeCompare(b, "ja"));
+        for (const slot of sortedSlots) {
+          lines.push(`${formatDate(item.date)}${slot}`);
+        }
+      }
+
+      if (messageTypeEl.value === "confirmed") {
+        const original = getOriginalLessonText() || "元の授業コマ";
+        const confirmedLines = lines.map((line) => `${original}→${line}`);
+        outputEl.value = lines.length
+          ? `${studentName}の振替について連絡します。\n以下で確定しましたので、授業コマ反映をお願いします。\n${confirmedLines.join("\n")}`
+          : `${studentName}の振替について連絡します。\n以下で確定しましたので、授業コマ反映をお願いします。\n${original}→`;
+      } else {
+        outputEl.value = lines.length
+          ? `現在確認できる候補日をお伝えします。\n${lines.join("\n")}\nよろしくお願いします！`
+          : "現在確認できる候補日をお伝えします。\nよろしくお願いします！";
+      }
+    }
+
+    function renderOriginalLessonSlots() {
+      originalLessonSlotsEl.innerHTML = "";
+
+      if (!originalLesson.date) {
+        originalLessonSummaryEl.textContent = "カレンダーを「元授業」に切り替えて日付を選択";
+        originalLessonSummaryEl.classList.remove("has-value");
+        return;
+      }
+
+      const slots = slotsByDay[originalLesson.date.getDay()] || [];
+      originalLessonSummaryEl.textContent = formatDate(originalLesson.date);
+      originalLessonSummaryEl.classList.add("has-value");
+
+      if (!slots.length) {
+        return;
+      }
+
+      for (const slot of slots) {
+        const slotButton = document.createElement("button");
+        slotButton.type = "button";
+        slotButton.className = "slot";
+        slotButton.classList.toggle("is-on", originalLesson.slot === slot);
+        slotButton.textContent = slot;
+        slotButton.addEventListener("click", () => {
+          originalLesson.slot = slot;
+          renderOriginalLessonSlots();
+          renderOutput();
+        });
+        originalLessonSlotsEl.appendChild(slotButton);
+      }
+    }
+
+    function getOriginalLessonText() {
+      if (!originalLesson.date || !originalLesson.slot) {
+        return "";
+      }
+
+      return `${formatDate(originalLesson.date)}${originalLesson.slot}`;
+    }
+
+    function clearSelected() {
+      selected.clear();
+      renderCalendar();
+      renderSelected();
+      renderOutput();
+      setStatus("選択をクリアしました。");
+    }
+
+    async function copyOutput() {
+      outputEl.focus();
+      outputEl.select();
+
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(outputEl.value);
+        } else {
+          document.execCommand("copy");
+        }
+        setStatus("コピーしました。");
+      } catch (error) {
+        setStatus("コピーできない場合は、出力欄を選択して手動でコピーしてください。");
+      }
+    }
+
+    function getSortedEntries() {
+      return [...selected.entries()].sort((a, b) => a[1].date - b[1].date);
+    }
+
+    function formatDate(date) {
+      return `${date.getMonth() + 1}/${date.getDate()}（${dayNames[date.getDay()]}）`;
+    }
+
+    function toKey(date) {
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${date.getFullYear()}-${month}-${day}`;
+    }
+
+    function setStatus(message) {
+      statusEl.textContent = message;
+      window.clearTimeout(setStatus.timer);
+      setStatus.timer = window.setTimeout(() => {
+        statusEl.textContent = "";
+      }, 2400);
+    }
+  </script>
+</body>
+</html>
